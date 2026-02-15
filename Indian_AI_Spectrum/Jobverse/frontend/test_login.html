@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jobverse – Login test</title>
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; background: #1a1a2e; color: #eee; }
+        h1 { font-size: 1.2rem; }
+        input, button { padding: 10px; margin: 8px 0; width: 100%; box-sizing: border-box; }
+        button { background: #6366f1; color: white; border: none; cursor: pointer; }
+        button:hover { background: #4f46e5; }
+        #out { white-space: pre-wrap; background: #0f0f1a; padding: 12px; margin-top: 16px; border-radius: 8px; font-size: 12px; min-height: 80px; }
+        .ok { color: #4ade80; }
+        .err { color: #f87171; }
+    </style>
+</head>
+<body>
+    <h1>Jobverse login test (no auth.js)</h1>
+    <p>Backend must be running at <strong>http://localhost:8000</strong>. This page calls the API directly.</p>
+    <form id="f">
+        <label>Email</label>
+        <input type="text" id="email" value="abhi@indianaispectrum.com">
+        <label>Password</label>
+        <input type="password" id="pass" value="Abhi@2906">
+        <button type="submit">Test login</button>
+    </form>
+    <div id="out">Click “Test login” to see the raw API response.</div>
+
+    <script>
+        var API = 'http://localhost:8000/api/v1';
+        document.getElementById('f').onsubmit = async function(e) {
+            e.preventDefault();
+            var out = document.getElementById('out');
+            var email = document.getElementById('email').value.trim().toLowerCase();
+            var pass = document.getElementById('pass').value;
+            out.textContent = 'Sending request...';
+            try {
+                var r = await fetch(API + '/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: email, password: pass })
+                });
+                var text = await r.text();
+                var data;
+                try { data = JSON.parse(text); } catch (_) { data = text; }
+                if (r.ok) {
+                    out.innerHTML = '<span class="ok">Login OK</span>\n' + JSON.stringify(data, null, 2);
+                    if (data.access_token) {
+                        out.innerHTML += '\n\nRedirecting to admin in 2 sec...';
+                        localStorage.setItem('access_token', data.access_token);
+                        localStorage.setItem('refresh_token', data.refresh_token || '');
+                        localStorage.setItem('user', JSON.stringify(data.user || {}));
+                        setTimeout(function() { window.location.href = 'admin.html'; }, 2000);
+                    }
+                } else {
+                    out.innerHTML = '<span class="err">HTTP ' + r.status + '</span>\n' + (typeof data === 'object' ? JSON.stringify(data, null, 2) : text);
+                }
+            } catch (err) {
+                out.innerHTML = '<span class="err">Request failed</span>\n' + err.message + '\n\nIs the backend running? Open http://localhost:8000/health in a new tab.';
+            }
+        };
+    </script>
+</body>
+</html>
